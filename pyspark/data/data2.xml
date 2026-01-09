@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<library>
+    <book>
+        <title>Python Basics</title>
+        <author>John Smith</author>
+        <year>2020</year>
+        <price>29.99</price>
+    </book>
+    <book>
+        <title>Learning Spark</title>
+        <author>Mary Johnson</author>
+        <year>2022</year>
+        <price>39.99</price>
+    </book>
+    <book>
+        <title>Machine Learning Essentials</title>
+        <author>David Brown</author>
+        <year>2021</year>
+        <price>49.50</price>
+    </book>
+</library>

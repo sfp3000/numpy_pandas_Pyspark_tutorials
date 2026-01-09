@@ -1,0 +1,9 @@
+{
+  "type": "record",
+  "name": "Book",
+  "fields": [
+    {"name": "id", "type": "string"},
+    {"name": "title", "type": "string"},
+    {"name": "price", "type": "float"}
+  ]
+}

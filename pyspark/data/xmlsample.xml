@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalog>
+  <book id="bk101">
+    <author>John Smith</author>
+    <title>Python Programming</title>
+    <genre>Computer</genre>
+    <price>49.99</price>
+    <publish_date>2023-01-15</publish_date>
+    <description>Learn Python from scratch</description>
+  </book>
+  
+  <book id="bk102">
+    <author>Jane Doe</author>
+    <title>Data Science Essentials</title>
+    <genre>Computer</genre>
+    <price>59.99</price>
+    <publish_date>2023-03-22</publish_date>
+    <description>Master data science techniques</description>
+  </book>
+  
+  <book id="bk103">
+    <author>Robert Johnson</author>
+    <title>Web Development</title>
+    <genre>Computer</genre>
+    <price>44.99</price>
+    <publish_date>2023-05-10</publish_date>
+    <description>Build modern websites</description>
+  </book>
+  
+  <book id="bk104">
+    <author>Sarah Williams</author>
+    <title>Machine Learning</title>
+    <genre>Computer</genre>
+    <price>69.99</price>
+    <publish_date>2023-07-18</publish_date>
+    <description>Advanced ML algorithms</description>
+  </book>
+</catalog>

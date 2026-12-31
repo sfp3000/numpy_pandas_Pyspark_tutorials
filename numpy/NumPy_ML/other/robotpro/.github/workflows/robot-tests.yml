@@ -1,0 +1,98 @@
+name: Robot tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1-5"   # weekdays 06:00 UTC: full regression
+  workflow_dispatch:
+    inputs:
+      include:
+        description: "Only run tests with this tag (empty = all)"
+        required: false
+        default: ""
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint and dry run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint Robot files
+        run: robocop check
+      - name: Check Robot formatting
+        run: robocop format --check --diff
+      - name: Lint Python
+        run: ruff check .
+      - name: Dry run (syntax and keyword names)
+        run: python run.py --dryrun
+
+  test:
+    name: ${{ matrix.suite }} on ${{ matrix.browser }}
+    needs: quality
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: api, browser: chrome }
+          - { suite: ui, browser: chrome }
+          - { suite: ui, browser: firefox }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements.txt
+      - name: Run tests
+        env:
+          SAUCE_DEMO_PASSWORD: ${{ secrets.SAUCE_DEMO_PASSWORD }}
+          DUMMYJSON_PASSWORD: ${{ secrets.DUMMYJSON_PASSWORD }}
+          INCLUDE_TAG: ${{ github.event_name == 'pull_request' && 'smoke' || github.event.inputs.include }}
+        run: |
+          python run.py ${{ matrix.suite }} --browser ${{ matrix.browser }} --headless \
+            --parallel 2 --retries 1 ${INCLUDE_TAG:+--include "$INCLUDE_TAG"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.suite }}-${{ matrix.browser }}
+          path: results/
+          retention-days: 14
+
+  report:
+    name: Combined report
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install robotframework
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: all-results
+      - name: Combine results into one report
+        run: |
+          rebot --name RobotPro --outputdir combined --output output.xml --xunit xunit.xml \
+            --nostatusrc all-results/*/output.xml
+          python tools/results_summary.py combined/output.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combined-report
+          path: combined/

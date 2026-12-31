@@ -1,0 +1,9 @@
+# Production: read-only checks with tighter budgets.
+# run.py excludes tests tagged skip-env:prod (anything that writes data).
+
+ui:
+  headless: true
+
+api:
+  retries: 1
+  sla_ms: 1500

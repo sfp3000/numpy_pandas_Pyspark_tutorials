@@ -1,0 +1,14 @@
+# Argument file for CI servers that call `robot` directly.
+# From the robotpro folder:  robot --argumentfile config/profiles/ci.args tests
+--name RobotPro
+--variable UI_HEADLESS:True
+--exclude wip
+--outputdir results
+--xunit xunit.xml
+--loglevel DEBUG:INFO
+--listener RetryFailed:1
+--prerunmodifier modifiers/Quarantine.py;config/quarantine.yaml
+# Drop the passed keywords from log.html to keep it small; failures keep full detail.
+--removekeywords passed
+--consolecolors off
+--consolewidth 110

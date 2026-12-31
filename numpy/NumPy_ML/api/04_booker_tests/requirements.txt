@@ -1,0 +1,7 @@
+requests>=2.32
+pytest>=9.0
+pytest-xdist>=3.6
+pytest-html>=4.1
+pytest-rerunfailures>=15.0
+Faker>=30.0
+jsonschema>=4.23

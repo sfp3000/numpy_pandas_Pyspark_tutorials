@@ -1,0 +1,8 @@
+# Quarantined tests are skipped with the reason below instead of failing the run.
+# Use it for a known, ticketed problem, and remove the entry once the ticket is fixed.
+# "test" matches the full test name; * and ? wildcards are allowed, case and spaces ignored.
+
+quarantine: []
+#  - test: "*.Checkout.Customer Can Complete A Purchase"
+#    reason: "Payment step times out on Firefox"
+#    ticket: SD-999

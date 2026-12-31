@@ -1,0 +1,7 @@
+*** Test Cases ***;${username};${password};${expected_error};[Tags];[Documentation]
+Empty username is rejected;${EMPTY};${UI_PASSWORD};Epic sadface: Username is required;SD-110;Username is mandatory.
+Empty password is rejected;standard_user;${EMPTY};Epic sadface: Password is required;SD-110;Password is mandatory.
+Wrong password is rejected;standard_user;not-the-password;Epic sadface: Username and password do not match any user in this service;SD-111;
+Unknown user is rejected;no_such_user;${UI_PASSWORD};Epic sadface: Username and password do not match any user in this service;SD-111;
+Locked out user is rejected;locked_out_user;${UI_PASSWORD};Epic sadface: Sorry, this user has been locked out.;SD-103;
+SQL injection is treated as text;' OR '1'='1;${UI_PASSWORD};Epic sadface: Username and password do not match any user in this service;security;The input must not be evaluated.

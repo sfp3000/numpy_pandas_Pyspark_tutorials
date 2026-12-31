@@ -1,0 +1,30 @@
+# Shared defaults. Environment files list only what differs from these.
+# Each key becomes a Robot variable: ui.base_url -> ${UI_BASE_URL}
+
+ui:
+  base_url: https://www.saucedemo.com
+  browser: chrome            # chrome | firefox | edge
+  headless: false
+  remote_url: null           # Selenium Grid, e.g. http://localhost:4444
+  window_size: 1920x1080
+  timeout: 10s
+  tax_rate: 0.08
+  password: "$env:SAUCE_DEMO_PASSWORD|secret_sauce"
+  users:
+    standard: standard_user
+    locked_out: locked_out_user
+    problem: problem_user
+    performance_glitch: performance_glitch_user
+    error: error_user
+    visual: visual_user
+
+api:
+  base_url: https://dummyjson.com
+  timeout: 10                # seconds per request
+  retries: 3                 # automatic retries on 429 and 5xx
+  sla_ms: 2000               # latency budget per request
+  username: emilys
+  password: "$env:DUMMYJSON_PASSWORD|emilyspass"
+
+data:
+  seed: null                 # set a number to repeat the same generated test data

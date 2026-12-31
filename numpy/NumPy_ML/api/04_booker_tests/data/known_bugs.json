@@ -1,0 +1,12 @@
+{
+  "BUG-001": "Missing or wrongly typed required field crashes the server (500) instead of 400",
+  "BUG-002": "Negative totalprice is accepted",
+  "BUG-003": "Non-numeric totalprice is accepted and stored as null",
+  "BUG-004": "Decimal totalprice is truncated (1.5 is stored as 1)",
+  "BUG-005": "Non-boolean depositpaid is accepted and stored as true",
+  "BUG-006": "Checkout on or before checkin is accepted",
+  "BUG-007": "Invalid dates are accepted (stored as '0NaN-aN-aN', or Feb 30 silently moved to Mar 2)",
+  "BUG-008": "Empty firstname is accepted",
+  "BUG-009": "Wrong login credentials return 200 instead of 401",
+  "BUG-010": "PUT or DELETE of an unknown id returns 405 instead of 404"
+}

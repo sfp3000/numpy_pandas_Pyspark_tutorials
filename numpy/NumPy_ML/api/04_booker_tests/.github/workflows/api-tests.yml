@@ -1,0 +1,31 @@
+name: API tests
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * *"          # every day at 06:00 UTC
+  workflow_dispatch:             # a "Run workflow" button
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    env:
+      BOOKER_ENV: public
+      BOOKER_PASSWORD: ${{ secrets.BOOKER_PASSWORD }}   # stored in the repository's secrets, never in code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Smoke tests (fail fast)
+        run: pytest -m smoke
+      - name: Full suite
+        run: pytest -n 4 --junitxml=reports/junit.xml --html=reports/report.html --self-contained-html
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-reports
+          path: reports/

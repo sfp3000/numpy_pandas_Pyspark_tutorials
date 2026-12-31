@@ -1,0 +1,8 @@
+# Argument file for plain `robot` runs (run.py sets all of this up for you).
+# From the robotpro folder:  robot --argumentfile config/profiles/smoke.args tests
+--name RobotPro
+--include smoke
+--exclude wip
+--outputdir results/smoke
+--loglevel DEBUG:INFO
+--listener RetryFailed:1

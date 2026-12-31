@@ -1,0 +1,58 @@
+# Selenium Grid (hub + Chrome and Firefox nodes) and the test runner.
+#
+#   docker compose -f docker/docker-compose.yml up --build --abort-on-container-exit --exit-code-from tests
+#
+# Grid console while it runs: http://localhost:4444/ui
+# Results land in ./results on the host. Pin image versions in a real project.
+name: robotpro
+
+x-node-environment: &node-environment
+  SE_EVENT_BUS_HOST: selenium-hub
+  SE_EVENT_BUS_PUBLISH_PORT: "4442"
+  SE_EVENT_BUS_SUBSCRIBE_PORT: "4443"
+  SE_NODE_MAX_SESSIONS: "4"
+  SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
+
+services:
+  selenium-hub:
+    image: selenium/hub:latest
+    ports:
+      - "4442:4442"
+      - "4443:4443"
+      - "4444:4444"
+    healthcheck:
+      test: ["CMD", "/opt/bin/check-grid.sh", "--host", "0.0.0.0", "--port", "4444"]
+      interval: 10s
+      timeout: 30s
+      retries: 6
+
+  chrome:
+    image: selenium/node-chrome:latest
+    shm_size: 2gb
+    depends_on:
+      - selenium-hub
+    environment: *node-environment
+
+  firefox:
+    image: selenium/node-firefox:latest
+    shm_size: 2gb
+    depends_on:
+      - selenium-hub
+    environment: *node-environment
+
+  tests:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    depends_on:
+      selenium-hub:
+        condition: service_healthy
+      chrome:
+        condition: service_started
+      firefox:
+        condition: service_started
+    environment:
+      ROBOTPRO_ENV: qa
+    volumes:
+      - ../results:/robotpro/results
+    command: ["--headless", "--remote", "http://selenium-hub:4444", "--parallel", "4", "--retries", "1"]

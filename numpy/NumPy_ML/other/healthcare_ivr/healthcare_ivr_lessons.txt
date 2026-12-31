@@ -1,0 +1,795 @@
+HEALTHCARE IVR - LESSONS
+========================
+Interview prep: what a healthcare IVR is, how it works, and how to test it.
+11 lessons plus an interview Q&A sheet at the end.
+Hands-on code for these lessons: healthcare_ivr_coding.ipynb in this folder.
+
+Contents
+  Lesson 1   What an IVR is and why healthcare uses it
+  Lesson 2   Telephony vocabulary
+  Lesson 3   Call flow design
+  Lesson 4   Caller authentication, HIPAA and other rules
+  Lesson 5   Back-end integrations: EHR, FHIR, HL7, X12
+  Lesson 6   Healthcare use cases, walked through
+  Lesson 7   Conversational (speech and AI) IVR
+  Lesson 8   Platforms, architecture and metrics
+  Lesson 9   Testing an IVR: what to test
+  Lesson 10  Automating IVR tests
+  Lesson 11  IVR testing tools: Cyara, Empirix Hammer and others
+  Interview Q&A
+
+
+==============================================================================
+LESSON 1 - WHAT AN IVR IS AND WHY HEALTHCARE USES IT
+==============================================================================
+
+IVR (Interactive Voice Response) is the automated system that answers a phone
+call, plays recorded or computer-generated prompts, and reacts to what the
+caller presses or says.
+
+  "Thank you for calling Riverside Clinic.
+   To schedule or change an appointment, press 1.
+   For prescription refills, press 2.
+   For billing, press 3.
+   To speak with a representative, press 0."
+
+An IVR does one of two things with each call:
+  1. SELF-SERVICE: it finishes the task itself (confirms an appointment,
+     submits a refill, reads a claim status).
+  2. ROUTING: it works out what the caller needs and transfers the call to
+     the right person or queue, often with the caller's details attached.
+
+Why healthcare relies on IVRs
+  - Call volume is huge: appointments, refills, test results, billing,
+    insurance questions. Staff can't answer them all.
+  - Many requests are routine and repeatable, so a machine can handle them
+    24/7.
+  - Missed appointments ("no-shows") cost clinics money. Automated reminder
+    calls reduce them.
+  - Many patients, especially older ones, prefer the phone to an app.
+
+Who runs healthcare IVRs
+  - PROVIDERS: hospitals, clinics, labs, doctors' offices.
+  - PAYERS: health insurers (UnitedHealthcare, Aetna, Medicare plans...).
+  - PHARMACIES: retail and mail-order.
+  - Pharma companies: patient-support and drug-safety reporting lines.
+
+The two directions of calls
+  - INBOUND: the patient calls in.
+  - OUTBOUND: the system calls the patient (appointment reminders, "your
+    prescription is ready", vaccination campaigns, post-discharge check-ins).
+
+What to notice: an IVR is a front door to back-end systems. The phone menu
+is the visible part, but most of the work (looking up appointments, checking
+coverage) happens through API calls to other systems (Lesson 5).
+
+
+==============================================================================
+LESSON 2 - TELEPHONY VOCABULARY
+==============================================================================
+
+You'll hear these terms in any IVR project or interview.
+
+  DTMF        Dual-Tone Multi-Frequency. The tones your keypad makes. Each key
+              is a mix of two frequencies. "Press 1" input is DTMF.
+  ASR         Automatic Speech Recognition. Turns the caller's speech into
+              text ("I want to refill a prescription").
+  TTS         Text-To-Speech. A computer voice reading text aloud. Used for
+              anything dynamic: "Your appointment is on Tuesday, December 22
+              at 2:30 PM."
+  Prompt      A message played to the caller: a recorded audio file or TTS.
+  NLU         Natural Language Understanding. Works out what the caller means
+              (their "intent") from the text that ASR produced.
+  PSTN        Public Switched Telephone Network. The regular phone network.
+  SIP         Session Initiation Protocol. The standard for setting up voice
+              calls over the internet (VoIP). Modern IVRs connect to carriers
+              through SIP trunks.
+  ANI         Automatic Number Identification. The caller's phone number.
+              Used to look up the patient before they say anything.
+  DNIS        Dialed Number Identification Service. The number the caller
+              dialed. One IVR can serve many numbers (pharmacy line, billing
+              line) and choose the flow by DNIS.
+  ACD         Automatic Call Distributor. Puts calls in queues and hands them
+              to available agents.
+  CTI         Computer Telephony Integration. Links the phone system to the
+              agent's computer. A "screen pop" shows the caller's record on
+              the agent's screen when the call arrives.
+  Transfer    Sending the call to an agent or another number. A "warm
+              transfer" passes the caller's data along, so they don't have to
+              repeat themselves.
+  Barge-in    Letting the caller press a key or speak before the prompt
+              finishes. Frequent callers rely on it.
+  Timeout     How long the IVR waits for input before it treats the turn as
+              "no input".
+  Containment The call was handled fully by the IVR, without an agent.
+
+What to notice: DTMF, ASR, TTS, ANI and containment come up most often.
+Know those five cold.
+
+
+==============================================================================
+LESSON 3 - CALL FLOW DESIGN
+==============================================================================
+
+A CALL FLOW is the decision tree the IVR follows. It is usually drawn as a
+flowchart and built in a visual designer (Lesson 8).
+
+Example: a clinic's main flow
+
+  [Call arrives]
+       |
+  "If this is a medical emergency, hang up and dial 911."
+       |
+  [Look up the caller by ANI (phone number)]
+       |
+  [Main menu]
+    1 -> Appointments  -> [Authenticate] -> confirm / cancel / reschedule
+    2 -> Refills       -> [Authenticate] -> enter Rx number -> submit
+    3 -> Billing       -> balance / pay by phone / agent
+    0 -> Agent queue
+    * -> Repeat the menu
+    invalid key or no input -> retry (up to 3 times) -> agent
+
+Every node where the caller gives input has the same parts:
+
+  1. Prompt          What to say.
+  2. Input type      DTMF, speech, or both.
+  3. Grammar         What counts as valid input: keys 1-3 and 0, an 8-digit
+                     date, "yes / no", a list of phrases.
+  4. No-input        What to do if the caller says nothing before the timeout.
+  5. No-match        What to do if the input is invalid.
+  6. Retries         How many times to re-prompt before giving up.
+  7. Max-retry exit  Usually a transfer to an agent, so no one gets stuck.
+  8. Next step       Where each valid input leads.
+
+The re-prompt should be more helpful than the first prompt:
+  First try:   "Please enter your date of birth."
+  After error: "I didn't get that. Please enter your date of birth as eight
+                digits: two for the month, two for the day and four for the
+                year. For example, March 5th, 1980 is 0 3 0 5 1 9 8 0."
+
+Good design rules
+  - Put the most common request first.
+  - At most 4-5 options per menu. Callers forget longer lists.
+  - Always offer a way out to a person ("press 0").
+  - Say the action before the key: "To refill a prescription, press 2", not
+    "Press 2 to refill a prescription". The caller hears what they want, then
+    learns the key.
+  - Confirm important actions: "You want to cancel your appointment on
+    December 22 at 2:30 PM. Press 1 to confirm or 2 to go back."
+  - Never make the caller repeat information after a transfer.
+
+What to notice: the 8 parts of an input node are also your test checklist.
+Every node needs tests for valid input, each kind of invalid input, no input,
+and the max-retry exit (Lesson 9).
+
+
+==============================================================================
+LESSON 4 - CALLER AUTHENTICATION, HIPAA AND OTHER RULES
+==============================================================================
+
+PHI (Protected Health Information) is any health information that can be
+linked to a person: diagnoses, appointments, prescriptions, test results,
+insurance details, and even the fact that someone is a patient somewhere.
+
+HIPAA (Health Insurance Portability and Accountability Act) is the US law
+that protects PHI. For an IVR this means:
+
+  1. Authenticate before revealing anything.
+     Common identifiers: member ID or medical record number (MRN) plus date of
+     birth, ZIP code, or the last 4 digits of the SSN. A matching phone number
+     (ANI) is a helpful hint, but it is NOT enough on its own, because family
+     members share phones and numbers can be spoofed (faked).
+  2. Minimum necessary.
+     Reveal only what the task needs. "Your prescription is ready for pickup"
+     is fine. Reading the drug name aloud may not be.
+  3. Lockout.
+     After N failed attempts (often 3), stop and transfer to an agent or end
+     the call. Otherwise someone can guess dates of birth.
+  4. Voicemail and outbound calls.
+     The safe practice is to leave only a name and callback number, never
+     test results or diagnoses, because someone else may hear the message.
+  5. Logs and recordings.
+     PHI must be encrypted at rest and in transit, and masked in application
+     logs. Call recordings that contain PHI must be protected too.
+  6. Vendors.
+     Any company that handles PHI for a provider or payer (the IVR vendor, the
+     cloud provider) must sign a BAA (Business Associate Agreement), a
+     contract that makes it follow HIPAA as well.
+
+Other rules you may hear about
+  - TCPA (Telephone Consumer Protection Act): the US law on automated and
+    prerecorded calls and texts. Some healthcare messages get a limited
+    exemption, but consent, frequency limits and an easy opt-out still
+    apply. It mostly affects OUTBOUND calls.
+  - PCI DSS (Payment Card Industry Data Security Standard): applies when the
+    IVR takes card payments. The usual approach is DTMF masking: card digits
+    go straight to the payment processor and never reach recordings or logs.
+  - Accessibility: support TTY (text telephone) for callers who are deaf or
+    hard of hearing, slow and clear prompts, and the option to repeat.
+  - Language: most US healthcare IVRs offer English and Spanish at minimum.
+    "Para español, oprima 2."
+
+What to notice: "no PHI before authentication" and "lockout after N
+failures" are the two security rules interviewers most expect you to test.
+
+
+==============================================================================
+LESSON 5 - BACK-END INTEGRATIONS: EHR, FHIR, HL7, X12
+==============================================================================
+
+The IVR itself stores almost nothing. It asks other systems through APIs.
+
+  EHR (Electronic Health Record)
+    The provider's main system: patient charts, appointments, orders,
+    results. Big vendors: Epic, Oracle Health (formerly Cerner), Meditech,
+    athenahealth.
+
+  FHIR (Fast Healthcare Interoperability Resources), pronounced "fire"
+    The modern standard for healthcare REST APIs, with JSON over HTTPS. Data
+    is organized into "resources", each with its own URL:
+      Patient            demographics
+      Appointment        a booked visit
+      Slot / Schedule    open times a doctor can be booked
+      Coverage           a patient's insurance
+      MedicationRequest  a prescription
+    Most EHRs, including Epic, expose FHIR APIs. Version R4 is the most widely
+    used.
+
+    Example: find a patient, then their upcoming appointments.
+      GET /Patient?identifier=MRN|123456&birthdate=1980-03-05
+      GET /Appointment?patient=Patient/987&date=ge2026-12-17&status=booked
+
+    Example response (trimmed):
+      {
+        "resourceType": "Bundle",
+        "total": 1,
+        "entry": [{
+          "resource": {
+            "resourceType": "Appointment",
+            "id": "apt-555",
+            "status": "booked",
+            "start": "2026-12-22T14:30:00-06:00",
+            "participant": [{"actor": {"display": "Dr. Patel"}}]
+          }
+        }]
+      }
+    The IVR turns that into TTS: "You have an appointment with Dr. Patel on
+    Tuesday, December 22nd at 2:30 PM."
+
+  HL7 v2 (Health Level Seven, version 2)
+    The older, still very common message standard: pipe-delimited text sent
+    between hospital systems. Common message types:
+      ADT  admit / discharge / transfer events
+      SIU  scheduling (appointment booked, changed, cancelled)
+      ORU  results (lab results)
+    A sample segment:  PID|1||123456^^^MRN||DOE^JANE||19800305|F
+
+  X12 EDI (Electronic Data Interchange)
+    The standard insurers use for administrative transactions:
+      270 / 271  eligibility inquiry / response ("Is this person covered?")
+      276 / 277  claim status inquiry / response ("Where is my claim?")
+      837        the claim itself
+      835        payment / remittance advice
+    A payer IVR that answers "Is my patient covered?" is usually running a
+    270/271 lookup behind the scenes.
+
+  NCPDP (National Council for Prescription Drug Programs)
+    The standard for pharmacy transactions, such as e-prescriptions and
+    refill requests.
+
+What to notice: as an API tester you already have most of the skills.
+Testing an IVR's integration means testing these FHIR or REST calls:
+correct status codes, correct data, correct error handling when the EHR is
+slow or down. Whatever the IVR says depends on them.
+
+
+==============================================================================
+LESSON 6 - HEALTHCARE USE CASES, WALKED THROUGH
+==============================================================================
+
+A) Appointment confirmation (outbound reminder)
+   1. The night before, a job queries the EHR for tomorrow's appointments.
+   2. The IVR calls each patient: "This is Riverside Clinic calling for
+      Jane. If you are Jane, press 1."
+   3. Light verification: "Please enter your birth year."
+   4. "You have an appointment tomorrow at 2:30 PM. To confirm, press 1.
+       To cancel, press 2. To reschedule, press 3."
+   5. The answer is written back to the EHR (the Appointment status changes
+      to confirmed or cancelled).
+   6. If nobody answers: retry later, or leave a voicemail with no PHI.
+   Test points: the right patients are called (time zones!), the confirm and
+   cancel actions update the EHR, the voicemail contains no PHI, the opt-out
+   is honored.
+
+B) Prescription refill (inbound, pharmacy)
+   1. "Please enter your prescription number, followed by the pound key."
+   2. Look up the Rx. Check: refills remaining? Too soon to refill? Expired?
+   3. "Your refill will be ready after 4 PM tomorrow. Press 1 to confirm."
+   4. Submit the refill; optionally send an SMS when it's ready.
+   Test points: an invalid Rx number, zero refills left (route to "we'll
+   contact your doctor"), a controlled substance (often not refillable by
+   phone), a store that is closed.
+
+C) Eligibility check (inbound, a provider's office calling an insurer)
+   1. "Enter your provider NPI." (NPI: National Provider Identifier, the
+      10-digit ID every US provider has.)
+   2. "Enter the member ID, then the member's date of birth."
+   3. A 270/271 lookup behind the scenes.
+   4. "This member is active. The office visit copay is 25 dollars."
+   Test points: inactive coverage, a terminated member, a dependent on a
+   family plan, a date of birth that doesn't match the ID.
+
+D) Lab results ready (outbound)
+   "You have new results available. Please log in to the patient portal or
+   call us back." Never read the result itself in the message.
+
+E) Nurse triage line
+   The IVR collects basic information and routes urgent symptoms straight to
+   a nurse. Emergency keywords such as "chest pain" go to a 911 message.
+
+What to notice: each use case has a "happy path" and several business-rule
+branches (no refills left, inactive coverage). Most bugs are in those
+branches, so that's where test cases go.
+
+
+==============================================================================
+LESSON 7 - CONVERSATIONAL (SPEECH AND AI) IVR
+==============================================================================
+
+Older IVRs use DTMF menus. Newer ones let callers talk naturally:
+
+  IVR:    "How can I help you today?"
+  Caller: "I need to move my appointment with Dr. Patel to next week."
+
+How it works
+  1. ASR turns the speech into text.
+  2. NLU finds the INTENT (what the caller wants): reschedule_appointment.
+  3. NLU extracts the SLOTS or ENTITIES (the details): provider = Dr. Patel,
+     date = next week.
+  4. A CONFIDENCE score says how sure the system is. Below a threshold, it
+     asks to confirm: "Did you want to reschedule an appointment?"
+  5. The dialog manager asks for any missing slots: "Which day next week
+     works best?"
+
+Common platforms: Amazon Lex (used with Amazon Connect), Google Dialogflow
+CX, Genesys, Nuance (Microsoft), and newer voice agents built on large
+language models (LLMs).
+
+Extra risks with AI voice agents in healthcare
+  - Hallucination: an LLM may make up an answer, such as an office hour or a
+    dosage. Answers must come from real system data, not the model's guess.
+  - Medical advice: the agent must not diagnose or recommend treatment. It
+    should route to a nurse or doctor.
+  - Accents, background noise, poor phone lines and speech impairments all
+    lower recognition accuracy.
+  - PHI in transcripts: speech transcripts are logs too, and need the same
+    protection.
+
+What to test (in addition to Lesson 9)
+  - Many phrasings of the same intent: "reschedule", "move my appointment",
+    "change my visit", "I can't make it Tuesday".
+  - Out-of-scope requests: "What's the weather?"
+  - Low-confidence handling, and a fallback to DTMF or an agent.
+  - Spoken numbers and dates: "oh three oh five eighty", "March fifth".
+  - Recognition accuracy across accents and noise levels, measured as a
+    percentage over a large test set.
+
+
+==============================================================================
+LESSON 8 - PLATFORMS, ARCHITECTURE AND METRICS
+==============================================================================
+
+Common platforms ("contact center" or "CCaaS" platforms; CCaaS means Contact
+Center as a Service, a cloud-hosted call center):
+  - Genesys Cloud CX: Architect (flow designer)
+  - Amazon Connect: contact flows, with Lex for speech
+  - NICE CXone, Avaya, Cisco
+  - Twilio: Studio (visual flows) or TwiML (XML instructions) for custom
+    builds
+  - VoiceXML: an older W3C standard markup language for IVR flows, still
+    found in legacy systems.
+
+Typical architecture
+
+  Caller --PSTN--> Carrier --SIP--> IVR platform (flows, ASR, TTS)
+                                         |
+                              middleware / API layer
+                             (authentication, business rules)
+                              /          |            \
+                         EHR (FHIR)   Payer (X12)   Pharmacy
+                                         |
+                       ACD queue --> agent desktop (CTI screen pop)
+
+The middleware layer is common in healthcare, because the IVR shouldn't talk
+directly to the EHR. The middleware hides the EHR's complexity, applies
+business rules, and is where most API tests run.
+
+Key metrics (call center KPIs, or Key Performance Indicators)
+  Containment rate        % of calls finished in the IVR without an agent.
+                          Higher saves money, but not if callers are trapped.
+  Transfer / opt-out rate % of callers who ask for an agent.
+  Abandonment rate        % of callers who hang up before they finish.
+  Average handle time     How long calls take.
+  First-call resolution   % of problems solved on the first call.
+  Recognition accuracy    For speech IVRs.
+  Task completion rate    % of refills or confirmations that succeed.
+
+What to notice: a metric that changes suddenly is often the first sign of a
+bug. If the abandonment rate jumps after a release, a prompt or path is
+probably broken.
+
+
+==============================================================================
+LESSON 9 - TESTING AN IVR: WHAT TO TEST
+==============================================================================
+
+Test types
+  1. Call flow (functional) testing
+     Every path from start to end: each menu option, each sub-menu, each exit.
+  2. Prompt verification
+     The right audio or TTS plays at each step, in the right language, with
+     the right dynamic data ("December 22" and not "2026-12-22").
+  3. Negative testing
+     Invalid keys, no input (timeouts), too many digits, *, #, pressing keys
+     during a prompt (barge-in), the caller hanging up mid-flow.
+  4. Authentication and security
+     A correct ID with the correct DOB; a correct ID with the wrong DOB;
+     lockout after N failures; no PHI before authentication; PHI masked in
+     logs.
+  5. Integration testing
+     Data from the EHR or payer is read and written correctly. Also: what
+     happens when the back end is slow or down? The IVR should say "We're
+     having trouble, let me transfer you", not go silent or crash the call.
+  6. Business rules
+     Zero refills left, inactive coverage, appointments in the past, an
+     office closed on a holiday, after-hours routing.
+  7. Data formatting
+     Dates, times, time zones, money ("25 dollars", not "2500 cents"),
+     names that TTS mispronounces.
+  8. Transfer testing
+     The call reaches the right queue, and the agent sees the caller's data.
+  9. Load and performance
+     Hundreds of simultaneous calls; response time per step (callers notice
+     silence after about 2 seconds).
+ 10. Regression
+     Re-run all paths after every change. Small flow changes often break
+     distant paths.
+ 11. Accessibility and language
+     Spanish flow end to end, TTY, repeat options.
+
+Test design techniques
+  - Path coverage: list every route through the flowchart. Each one is a
+    test case.
+  - State transition testing: each node is a state; each input is a
+    transition. Test every transition, including invalid ones.
+  - Boundary values: date of birth 02/29, a year 1900, 0 or 1 refills left,
+    exactly 3 failed attempts versus 2.
+  - Equivalence classes: one valid key, one invalid key, no input. You
+    don't need to test all 12 keys separately everywhere.
+
+Sample test cases (refill flow)
+
+  ID      Steps                                    Expected result
+  RX-01   Press 2, enter a valid Rx number, press 1 "Your refill will be
+                                                   ready after..."; refill
+                                                   created in pharmacy system
+  RX-02   Press 2, enter an unknown Rx number       Re-prompt with help
+  RX-03   Enter an unknown Rx number 3 times        Transfer to pharmacist
+  RX-04   Press 2, wait without pressing anything   "I didn't hear anything",
+                                                   re-prompt
+  RX-05   Valid Rx with 0 refills left              "We'll contact your
+                                                   doctor"; request sent
+  RX-06   Pharmacy API times out                    Apology + transfer; call
+                                                   not dropped
+  RX-07   Check the logs after RX-01                Rx number and name are
+                                                   masked
+
+Test data: always use SYNTHETIC (made-up) patients in test systems, never
+real PHI. Tools like Synthea generate realistic fake patient records.
+
+What to notice: RX-06 and RX-07 are the tests that separate a strong tester
+from an average one: failure handling of dependencies, and privacy checks.
+
+
+==============================================================================
+LESSON 10 - AUTOMATING IVR TESTS
+==============================================================================
+
+There are three layers you can automate. Strong teams use all three.
+
+Layer 1: Real end-to-end calls (slow, realistic)
+  Specialized tools place actual phone calls, press keys, "listen" to the
+  prompts with speech recognition, and compare them to expected text:
+    - Cyara: the best-known IVR and contact-center testing platform.
+    - Hammer (from Empirix, which is now part of Infovista).
+  They are also used for production monitoring: a synthetic test call every
+  few minutes to check the IVR is alive.
+
+  You can build a simple version with Twilio. This call dials the IVR,
+  waits, presses 2 then 1, and records what the IVR says, so the recording
+  can be transcribed and checked:
+
+    from twilio.rest import Client
+
+    client = Client(account_sid, auth_token)   # from environment variables
+    call = client.calls.create(
+        to="+15551230000",                     # the IVR under test
+        from_="+15559870000",                  # your Twilio number
+        record=True,
+        twiml="<Response>"
+              "<Pause length='8'/>"            # let the greeting play
+              "<Play digits='2'/>"             # 'refills'
+              "<Pause length='5'/>"
+              "<Play digits='1'/>"
+              "<Pause length='10'/>"
+              "</Response>",
+    )
+    print(call.sid)   # look up the recording for this call afterwards
+
+  (<Play digits> sends DTMF tones. Each 'w' inside digits adds a half-second
+  wait, e.g. digits='ww2'.)
+
+Layer 2: Call flow logic (fast, no phone needed)
+  Many platforms let you export or simulate the flow. If the flow logic
+  lives in your own code, test it like any state machine. A tiny example you
+  can run with pytest:
+
+    class ClinicIvr:
+        MAX_RETRIES = 3
+        MENU = {"1": "appointments", "2": "refills", "3": "billing", "0": "agent"}
+
+        def __init__(self):
+            self.state = "main_menu"
+            self.retries = 0
+
+        def press(self, key):
+            """key is a digit, or None when the caller entered nothing."""
+            if self.state != "main_menu":
+                raise RuntimeError(f"no input expected in state {self.state}")
+            if key in self.MENU:
+                self.state = self.MENU[key]
+                self.retries = 0
+            else:
+                self.retries += 1
+                if self.retries >= self.MAX_RETRIES:
+                    self.state = "agent"   # don't trap the caller
+            return self.state
+
+
+    def test_option_2_goes_to_refills():
+        assert ClinicIvr().press("2") == "refills"
+
+    def test_invalid_key_stays_in_main_menu():
+        assert ClinicIvr().press("9") == "main_menu"
+
+    def test_no_input_counts_as_a_retry():
+        ivr = ClinicIvr()
+        ivr.press(None)
+        assert ivr.retries == 1
+
+    def test_three_bad_inputs_transfer_to_agent():
+        ivr = ClinicIvr()
+        for key in ["9", None, "#"]:
+            state = ivr.press(key)
+        assert state == "agent"
+
+    def test_valid_key_resets_retry_count():
+        ivr = ClinicIvr()
+        ivr.press("9")
+        ivr.press("1")
+        assert ivr.retries == 0
+
+Layer 3: Back-end APIs (fast, most bugs live here)
+  Test the middleware or FHIR APIs that the IVR calls, exactly like any API.
+  A Robot Framework example against the public HAPI FHIR test server (fake
+  data only):
+
+    *** Settings ***
+    Library    RequestsLibrary
+    Library    Collections
+
+    Suite Setup    Create Session    fhir    https://hapi.fhir.org/baseR4
+
+    *** Test Cases ***
+    Patient Search Returns A Bundle
+        ${resp}=    GET On Session    fhir    /Patient
+        ...    params=family=Smith&_count=1
+        Should Be Equal    ${resp.json()}[resourceType]    Bundle
+
+    Unknown Patient Returns 404
+        ${resp}=    GET On Session    fhir    /Patient/does-not-exist-123
+        ...    expected_status=404
+        Should Be Equal    ${resp.json()}[resourceType]    OperationOutcome
+
+  (OperationOutcome is the FHIR resource for errors and warnings.)
+
+  The same checks in Python with requests:
+
+    import requests
+
+    BASE = "https://hapi.fhir.org/baseR4"
+    resp = requests.get(f"{BASE}/Patient",
+                        params={"family": "Smith", "_count": 1}, timeout=10)
+    assert resp.status_code == 200
+    assert resp.json()["resourceType"] == "Bundle"
+
+Putting it together in CI (Continuous Integration)
+  - Every commit: layer 2 (flow logic) and layer 3 (API tests), minutes.
+  - Nightly: layer 1 (real calls) on the main paths, plus load tests.
+  - Production: synthetic monitoring calls every few minutes.
+
+What to notice: this is the testing pyramid again. Many fast API and logic
+tests, fewer slow end-to-end phone calls. Real calls are expensive and
+flaky, so use them for the paths that matter most.
+
+
+==============================================================================
+LESSON 11 - IVR TESTING TOOLS: CYARA, EMPIRIX HAMMER AND OTHERS
+==============================================================================
+
+These are the names you'll see in job ads for "IVR QA" or "contact center
+testing". You rarely need deep experience in all of them. Knowing what each
+is for, and the shared ideas behind them, is usually enough to talk about
+them confidently.
+
+The shared idea: a "virtual caller"
+  Every one of these tools does the same basic thing. A test engine places a
+  real phone call (over the phone network or SIP), then follows a script:
+    1. LISTEN: record what the IVR says and turn it into text with speech
+       recognition.
+    2. CHECK: compare that text with the expected prompt, usually with a
+       similarity score (for example "at least 85% match"), because speech
+       recognition is never perfect.
+    3. ACT: press keys (DTMF) or play a recorded voice reply.
+    4. MEASURE: how long each prompt took to start, audio quality, and
+       whether the call connected at all.
+  The steps are kept as data (a table of "expect this, then do that"), not
+  as code, so non-programmers can build and maintain tests.
+
+CYARA (the market leader)
+  A cloud platform for testing contact centers end to end: voice IVR,
+  chatbots, voice bots and agent desktops.
+  Main products:
+    - Cyara Velocity: the main test automation platform. You build test
+      cases as a series of steps: expected prompt, then the reply to send.
+      Tests run on demand, on a schedule, or from a CI pipeline through
+      Cyara's API.
+    - Cyara Cruncher: load and performance testing. It places hundreds or
+      thousands of simultaneous calls to see whether the IVR and its back
+      ends hold up.
+    - Cyara Pulse: production monitoring. It places test calls every few
+      minutes, 24/7, and raises an alert when a path breaks or slows down.
+    - Cyara Botium: testing for chatbots and voice bots. It came from
+      Botium, a company Cyara bought, and grew out of an open-source
+      chatbot testing framework.
+    - Spearline (also bought by Cyara): checks that phone numbers around the
+      world connect, and measures audio quality.
+  Typical features:
+    - Imports call flows from platforms such as Genesys or Amazon Connect
+      and generates tests from them.
+    - "Crawls" an IVR, trying every option, to discover and document its
+      paths.
+    - Reports: pass or fail per step, prompt match percentage, and
+      response time per step.
+  Job ads phrase it as "experience with Cyara Velocity / Cruncher / Pulse".
+
+EMPIRIX HAMMER (now part of Infovista)
+  Hammer is the older, long-established name in IVR and telecom testing.
+  It was sold by Empirix for many years, and Empirix was acquired by
+  Infovista in 2021.
+    - Hammer test systems generate calls (voice, SIP) for functional and
+      load testing of IVRs and the phone network behind them.
+    - Hammer scripts drive the call: wait for a prompt, recognize it, send
+      DTMF, measure delays.
+    - Empirix was also known for monitoring tools that watch live call
+      quality and alert on problems.
+  Many large insurers, banks and telecom companies still have Hammer tests,
+  so you'll meet it on legacy projects.
+
+OTHER TOOLS YOU MAY HEAR ABOUT
+  - Bespoken: tests voice apps and IVRs with test cases written in YAML
+    ("input: press 1 / expected: 'For appointments...'"). Popular with teams
+    that prefer tests stored as code next to the application.
+  - Klearcom: IVR testing and monitoring, with a focus on checking phone
+    numbers in many countries.
+  - SIPp: a free, open-source command-line tool that generates SIP calls.
+    It's widely used for load testing the SIP side of a phone system. It
+    sends calls and checks the SIP signaling, but doesn't understand
+    prompts.
+  - Twilio (or another programmable voice API): teams build their own
+    "virtual caller" with scripted calls, recordings and transcription
+    (Lesson 10).
+  - Platform-native tools: contact-center platforms such as Genesys Cloud
+    and Amazon Connect have their own simulators and test features for
+    flows and bots. Check the platform's own documentation, since these
+    change often.
+
+How they fit the testing pyramid
+  Fast, many tests     API tests of the middleware and EHR (requests, Robot
+                       Framework, Postman)
+  Middle               Flow logic tests, and bot tests (Botium, Bespoken)
+  Slow, few tests      Real calls (Cyara Velocity, Hammer, Twilio scripts)
+  Always on            Monitoring calls in production (Cyara Pulse, Hammer)
+  Separate             Load tests (Cyara Cruncher, Hammer, SIPp)
+
+What interviewers like to hear
+  - You understand WHAT these tools check (prompt match, the DTMF path,
+    timings, audio quality), even if you haven't used one.
+  - Speech recognition makes prompt matching fuzzy, so you'd use a
+    similarity threshold, and update expected prompts whenever recordings
+    change, or tests break.
+  - Real-call tests are slow and cost money per call, so you keep most
+    checks at the API level and use real calls for the critical paths.
+  - Test calls must use synthetic test patients, and production monitoring
+    calls must never touch real patient data.
+
+
+==============================================================================
+INTERVIEW Q&A
+==============================================================================
+
+Q: What is a healthcare IVR?
+A: An automated phone system that lets patients, members or provider offices
+   handle tasks like appointments, refills, eligibility and claim status by
+   keypad or voice. It integrates with EHR and payer systems through APIs
+   and must comply with HIPAA.
+
+Q: What is the difference between DTMF and ASR?
+A: DTMF is keypad input (tones). ASR is speech recognition. Many IVRs accept
+   both, and fall back to DTMF when speech recognition fails.
+
+Q: How would you test an IVR call flow?
+A: Map every path from the flowchart and cover each with a test case. For
+   every input node, test valid input, invalid input, no input, and the
+   max-retry exit. Add business-rule branches, back-end failure handling,
+   authentication and lockout, prompt and language checks, transfers, load,
+   and regression after every change.
+
+Q: What HIPAA checks would you include?
+A: No PHI before authentication; lockout after N failed attempts; minimum
+   necessary information; no PHI in voicemails; PHI masked in logs,
+   transcripts and recordings; synthetic test data only.
+
+Q: The IVR says "your appointment is confirmed" but the EHR still shows it as
+   unconfirmed. What do you check?
+A: The API call the IVR made: did it get a success response? Was the right
+   appointment ID sent? Then whether the EHR really committed the change or
+   is updated asynchronously (a queue, an HL7 message processed later), and
+   whether I'm reading from a lagging copy. If the API returned success and
+   nothing was written, that's a bug. Report it with the call ID, timestamp,
+   request, response and the EHR record.
+
+Q: What is containment rate and why does it matter?
+A: The share of calls fully handled by the IVR without an agent. Higher
+   saves money, but if it rises while satisfaction falls, callers may be
+   getting trapped. It's measured together with opt-out and abandonment
+   rates.
+
+Q: How do you automate IVR testing?
+A: Three layers: API tests for the middleware and EHR integration (fastest,
+   catch most bugs), flow logic tests without a phone, and a smaller set of
+   real end-to-end calls with tools like Cyara or scripted Twilio calls,
+   which also serve as production monitoring.
+
+Q: Have you used Cyara or Hammer?
+A: (If not:) "Not hands-on, but I know how they work: a virtual caller dials
+   the IVR, recognizes each prompt with speech recognition, compares it with
+   the expected text against a match threshold, sends DTMF or speech, and
+   records timing. Velocity is for functional tests, Cruncher for load and
+   Pulse for monitoring. I've built the same idea myself with scripted calls
+   and API-level tests, so I'd pick it up quickly."
+
+Q: What is FHIR?
+A: The modern healthcare API standard: REST with JSON, data organized into
+   resources such as Patient, Appointment and Coverage. Most EHRs expose it.
+
+Q: What is a 270/271?
+A: The X12 EDI eligibility inquiry (270) and response (271). Payer IVRs use
+   them to answer "is this patient covered?".
+
+Q: What happens if the EHR is down?
+A: The IVR should catch the timeout or error, apologize, and transfer the
+   caller to an agent or offer a callback. It should never go silent or drop
+   the call. That's a test case I'd write: mock or stub the back end to
+   return a 500 or time out, then check the IVR's behavior.

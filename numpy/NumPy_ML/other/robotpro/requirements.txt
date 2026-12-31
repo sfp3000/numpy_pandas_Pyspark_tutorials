@@ -1,0 +1,10 @@
+# Runtime dependencies. For repeatable CI runs, pin exact versions (pip freeze > constraints.txt).
+robotframework>=7.3
+robotframework-seleniumlibrary>=6.7
+robotframework-datadriver>=1.11
+robotframework-pabot>=4.1
+robotframework-retryfailed>=0.2
+requests>=2.32
+jsonschema>=4.23
+Faker>=30.0
+PyYAML>=6.0

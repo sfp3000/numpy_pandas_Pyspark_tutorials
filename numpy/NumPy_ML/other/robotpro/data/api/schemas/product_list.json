@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Page of products",
+  "type": "object",
+  "required": ["products", "total", "skip", "limit"],
+  "properties": {
+    "products": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "price"],
+        "properties": {
+          "id": {"type": "integer", "minimum": 1},
+          "title": {"type": "string", "minLength": 1},
+          "price": {"type": "number", "exclusiveMinimum": 0}
+        }
+      }
+    },
+    "total": {"type": "integer", "minimum": 0},
+    "skip": {"type": "integer", "minimum": 0},
+    "limit": {"type": "integer", "minimum": 0}
+  }
+}

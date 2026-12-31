@@ -1,0 +1,107 @@
+[
+  {
+    "id": "missing-firstname",
+    "remove": "firstname",
+    "bug": "BUG-001"
+  },
+  {
+    "id": "missing-lastname",
+    "remove": "lastname",
+    "bug": "BUG-001"
+  },
+  {
+    "id": "missing-totalprice",
+    "remove": "totalprice",
+    "bug": "BUG-001"
+  },
+  {
+    "id": "missing-depositpaid",
+    "remove": "depositpaid",
+    "bug": "BUG-001"
+  },
+  {
+    "id": "missing-bookingdates",
+    "remove": "bookingdates",
+    "bug": "BUG-001"
+  },
+  {
+    "id": "empty-body",
+    "replace_body": {},
+    "bug": "BUG-001"
+  },
+  {
+    "id": "firstname-is-a-number",
+    "set": {
+      "firstname": 123
+    },
+    "bug": "BUG-001"
+  },
+  {
+    "id": "price-minus-1-boundary",
+    "set": {
+      "totalprice": -1
+    },
+    "bug": "BUG-002"
+  },
+  {
+    "id": "price-is-text",
+    "set": {
+      "totalprice": "abc"
+    },
+    "bug": "BUG-003"
+  },
+  {
+    "id": "deposit-not-boolean",
+    "set": {
+      "depositpaid": "maybe"
+    },
+    "bug": "BUG-005"
+  },
+  {
+    "id": "checkout-before-checkin",
+    "set": {
+      "bookingdates": {
+        "checkin": "2027-06-05",
+        "checkout": "2027-06-01"
+      }
+    },
+    "bug": "BUG-006"
+  },
+  {
+    "id": "checkout-same-day",
+    "set": {
+      "bookingdates": {
+        "checkin": "2027-06-05",
+        "checkout": "2027-06-05"
+      }
+    },
+    "bug": "BUG-006"
+  },
+  {
+    "id": "date-not-a-date",
+    "set": {
+      "bookingdates": {
+        "checkin": "not-a-date",
+        "checkout": "2027-06-05"
+      }
+    },
+    "bug": "BUG-007"
+  },
+  {
+    "id": "date-feb-30",
+    "set": {
+      "bookingdates": {
+        "checkin": "2027-02-30",
+        "checkout": "2027-03-04"
+      }
+    },
+    "bug": "BUG-007"
+  },
+  {
+    "id": "empty-firstname",
+    "set": {
+      "firstname": ""
+    },
+    "bug": "BUG-008"
+  }
+]

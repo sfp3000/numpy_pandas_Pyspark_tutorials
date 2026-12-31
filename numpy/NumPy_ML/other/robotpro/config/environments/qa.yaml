@@ -1,0 +1,6 @@
+# QA: full regression, write operations allowed.
+# The demo applications have a single instance, so the URLs match base.yaml.
+# In a real project each environment file points at its own URLs.
+
+api:
+  sla_ms: 2500

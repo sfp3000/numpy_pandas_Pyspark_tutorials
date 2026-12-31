@@ -1,0 +1,7 @@
+case,username,password,should_get_token
+correct credentials,admin,password123,yes
+wrong password,admin,wrong,no
+username in capitals,ADMIN,password123,no
+empty username,,password123,no
+empty password,admin,,no
+SQL injection attempt,admin' --,anything,no

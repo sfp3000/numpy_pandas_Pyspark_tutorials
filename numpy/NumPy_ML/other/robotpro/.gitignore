@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.robocop_cache/
+
+# Test output
+results/
+pabot_results/
+.pabotsuitenames
+log.html
+report.html
+output.xml
